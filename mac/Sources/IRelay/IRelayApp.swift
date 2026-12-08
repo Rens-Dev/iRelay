@@ -1,164 +1,143 @@
 import AppKit
+import Combine
 import RelayCore
 import SwiftUI
 
 @main
 struct IRelayApp: App {
-    @StateObject private var model = AppModel()
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
 
+    // The menu-bar item and its panel are AppKit (see AppDelegate); this app has no windows of its own.
     var body: some Scene {
-        MenuBarExtra {
-            MenuView().environmentObject(model)
-        } label: {
-            Image(systemName: model.state == .connected ? "icloud.fill" : "icloud.slash")
-        }
-        .menuBarExtraStyle(.window)
+        Settings { EmptyView() }
     }
 }
 
-struct MenuView: View {
-    @EnvironmentObject var model: AppModel
+/// Owns the menu-bar item and the rounded panel it opens, like OneDrive's or Dropbox's.
+/// MenuBarExtra can't round or restyle its window, so the panel is built by hand.
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    private let model = AppModel()
+    private var statusItem: NSStatusItem?
+    private var panel: MenuPanel?
+    private var subscriptions = Set<AnyCancellable>()
+    private var clickMonitor: Any?
 
-    var body: some View {
-        GlassGroup {
-            VStack(alignment: .leading, spacing: 10) {
-                statusCard
-                linkCard
-                if let message = model.message {
-                    Label(message, systemImage: "exclamationmark.triangle.fill")
-                        .font(.caption)
-                        .foregroundStyle(.orange)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .glassCard()
-                }
-                actionsCard
-                footer
-            }
-            .padding(12)
-        }
-        .frame(width: 320)
-        .roundedWindow(radius: 18)
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        item.button?.target = self
+        item.button?.action = #selector(togglePanel)
+        statusItem = item
+        updateIcon(model.state)
+
+        model.$state
+            .sink { [weak self] state in Task { @MainActor in self?.updateIcon(state) } }
+            .store(in: &subscriptions)
+        // The panel's height follows its content (a pairing code or a message appearing).
+        model.objectWillChange
+            .sink { [weak self] _ in Task { @MainActor in self?.resizeIfOpen() } }
+            .store(in: &subscriptions)
+
+        let menu = MenuView(close: { [weak self] in self?.closePanel() }).environmentObject(model)
+        panel = MenuPanel(content: NSHostingView(rootView: menu), cornerRadius: 18)
     }
 
-    // MARK: - Cards
-
-    private var statusCard: some View {
-        HStack(spacing: 10) {
-            Image(systemName: model.state == .connected ? "icloud.fill" : "icloud.slash")
-                .font(.title2)
-                .foregroundStyle(statusColor)
-                .frame(width: 30)
-            VStack(alignment: .leading, spacing: 2) {
-                Text("iRelay").font(.headline)
-                Text(statusText).font(.caption).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            Spacer(minLength: 0)
-            Circle().fill(statusColor).frame(width: 8, height: 8)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .glassCard()
+    private func updateIcon(_ state: RelayState) {
+        let name = state == .connected ? "icloud.fill" : "icloud.slash"
+        let image = NSImage(systemSymbolName: name, accessibilityDescription: "iRelay")
+        image?.isTemplate = true
+        statusItem?.button?.image = image
     }
 
-    @ViewBuilder private var linkCard: some View {
-        if let pairing = model.pairing, let expires = model.pairingExpires, expires > Date() {
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Type this code on Claude's linking page").font(.caption).foregroundStyle(.secondary)
-                HStack {
-                    Text(pairing.display)
-                        .font(.system(size: 28, weight: .semibold, design: .monospaced))
-                        .textSelection(.enabled)
-                    Spacer(minLength: 0)
-                    Button { model.copyPairingCode() } label: { Label("Copy", systemImage: "doc.on.doc") }
-                        .glassButton()
-                }
-                Text("Works once, until \(expires.formatted(date: .omitted, time: .shortened)).")
-                    .font(.caption2).foregroundStyle(.secondary)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .glassCard()
-        } else {
-            VStack(alignment: .leading, spacing: 8) {
-                Button { Task { await model.getPairingCode() } } label: {
-                    Label("Link Claude…", systemImage: "link").frame(maxWidth: .infinity)
-                }
-                .glassButton(prominent: true)
-                .controlSize(.large)
-                .disabled(model.busy)
-                Text("In Claude: Settings → Connectors → Add custom connector, paste \(model.serverURL.absoluteString)/mcp, then use the code from here.")
-                    .font(.caption2).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .glassCard()
+    @objc private func togglePanel() {
+        if panel?.isVisible == true { closePanel() } else { openPanel() }
+    }
+
+    private func openPanel() {
+        guard let panel else { return }
+        position(panel)
+        panel.makeKeyAndOrderFront(nil)
+        // Close when the user clicks anywhere outside the panel, like a menu.
+        clickMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
+            Task { @MainActor in self?.closePanel() }
         }
     }
 
-    private var actionsCard: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 8) {
-                Button { AppFoldersWindow.show(model: model) } label: {
-                    Label("App folders…", systemImage: "folder.badge.gearshape").frame(maxWidth: .infinity)
-                }
-                .glassButton()
-                Button { model.openICloudDrive() } label: {
-                    Label("iCloud Drive", systemImage: "icloud").frame(maxWidth: .infinity)
-                }
-                .glassButton()
-            }
-            Toggle("Open at login", isOn: Binding(get: { model.startsAtLogin }, set: { model.setStartsAtLogin($0) }))
-                .toggleStyle(.switch)
-                .controlSize(.small)
-        }
-        .glassCard()
+    func closePanel() {
+        panel?.orderOut(nil)
+        if let clickMonitor { NSEvent.removeMonitor(clickMonitor) }
+        clickMonitor = nil
     }
 
-    private var footer: some View {
-        HStack(spacing: 8) {
-            Button(role: .destructive) { confirmUnlink() } label: {
-                Label("Unlink…", systemImage: "link.badge.minus")
-            }
-            .glassButton()
-            .disabled(model.busy)
-            Spacer(minLength: 0)
-            Text("v\(AppModel.version)").font(.caption2).foregroundStyle(.tertiary)
-            Button { NSApplication.shared.terminate(nil) } label: { Label("Quit", systemImage: "power") }
-                .glassButton()
-                .keyboardShortcut("q")
-        }
-        .controlSize(.small)
+    private func resizeIfOpen() {
+        guard let panel, panel.isVisible else { return }
+        position(panel)
     }
 
-    // MARK: - Status
+    /// Size the panel to its content and hang it just below the menu-bar icon, inside the screen.
+    private func position(_ panel: MenuPanel) {
+        guard let button = statusItem?.button, let buttonWindow = button.window else { return }
+        let size = panel.fittingContentSize()
+        let iconFrame = buttonWindow.convertToScreen(button.convert(button.bounds, to: nil))
+        let screen = buttonWindow.screen?.visibleFrame ?? NSScreen.main?.visibleFrame ?? .zero
+        var x = iconFrame.midX - size.width / 2
+        x = min(max(x, screen.minX + 8), screen.maxX - size.width - 8)
+        let y = iconFrame.minY - size.height - 6
+        panel.setFrame(NSRect(x: x, y: y, width: size.width, height: size.height), display: true)
+    }
+}
 
-    private var statusText: String {
-        switch model.state {
-        case .connected: return "Connected: Claude can reach iCloud Drive"
-        case .connecting: return "Connecting…"
-        case .stopped: return "Starting…"
-        case .offline(let reason): return "Offline: \(reason). Retrying."
-        case .needsUpdate: return "Update needed: download the new version"
-        case .unlinked: return "Not linked"
-        }
+/// A borderless floating panel with rounded corners: Liquid Glass on macOS 26 and later,
+/// the menu material on older versions.
+final class MenuPanel: NSPanel {
+    private let hostingView: NSView
+
+    init(content: NSView, cornerRadius: CGFloat) {
+        hostingView = content
+        super.init(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
+                   backing: .buffered, defer: false)
+        isFloatingPanel = true
+        level = .statusBar
+        isOpaque = false
+        backgroundColor = .clear
+        hasShadow = true
+        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        isReleasedWhenClosed = false
+        contentView = Self.roundedBackground(for: content, cornerRadius: cornerRadius)
     }
 
-    private var statusColor: Color {
-        switch model.state {
-        case .connected: return .green
-        case .connecting, .stopped: return .yellow
-        default: return .red
-        }
+    override var canBecomeKey: Bool { true }
+
+    /// Escape closes the panel.
+    override func cancelOperation(_ sender: Any?) {
+        orderOut(nil)
     }
 
-    private func confirmUnlink() {
-        let alert = NSAlert()
-        alert.messageText = "Unlink this Mac?"
-        alert.informativeText = "Every Claude connection to this Mac stops working. You can link again with a new code."
-        alert.addButton(withTitle: "Unlink")
-        alert.addButton(withTitle: "Cancel")
-        alert.alertStyle = .warning
-        if alert.runModal() == .alertFirstButtonReturn {
-            Task { await model.unlink() }
+    func fittingContentSize() -> NSSize {
+        hostingView.layoutSubtreeIfNeeded()
+        return hostingView.fittingSize
+    }
+
+    private static func roundedBackground(for content: NSView, cornerRadius: CGFloat) -> NSView {
+        #if compiler(>=6.2)
+        if #available(macOS 26.0, *) {
+            let glass = NSGlassEffectView()
+            glass.cornerRadius = cornerRadius
+            glass.contentView = content
+            return glass
         }
+        #endif
+        let material = NSVisualEffectView()
+        material.material = .menu
+        material.blendingMode = .behindWindow
+        material.state = .active
+        material.wantsLayer = true
+        material.layer?.cornerRadius = cornerRadius
+        material.layer?.cornerCurve = .continuous
+        material.layer?.masksToBounds = true
+        content.frame = material.bounds
+        content.autoresizingMask = [.width, .height]
+        material.addSubview(content)
+        return material
     }
 }

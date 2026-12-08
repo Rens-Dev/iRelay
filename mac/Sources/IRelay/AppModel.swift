@@ -15,6 +15,7 @@ final class AppModel: ObservableObject {
     @Published var startsAtLogin = SMAppService.mainApp.status == .enabled
 
     let serverURL: URL
+    let macName = Host.current().localizedName ?? "Mac"
     private let api: ServerAPI
     private var client: RelayClient?
     private let pathMonitor = NWPathMonitor()
@@ -54,7 +55,7 @@ final class AppModel: ObservableObject {
         var stored = CredentialStore.load(account: keychainAccount)
         if stored == nil {
             do {
-                let fresh = try await api.register(macName: Host.current().localizedName ?? "Mac")
+                let fresh = try await api.register(macName: macName)
                 try CredentialStore.save(fresh, account: keychainAccount)
                 stored = fresh
             } catch {
@@ -66,7 +67,7 @@ final class AppModel: ObservableObject {
         }
         guard let credentials = stored else { return }
         let client = RelayClient(serverURL: serverURL, credentials: credentials, files: files,
-                                 agentVersion: Self.version, macName: Host.current().localizedName ?? "Mac")
+                                 agentVersion: Self.version, macName: macName)
         client.onStateChange = { [weak self, weak client] state in
             Task { @MainActor in
                 // Ignore a client that was already replaced or stopped.
