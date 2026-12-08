@@ -1,0 +1,36 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "irelay",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  // nodejs_compat: needed by the MCP SDK. global_fetch_strictly_public: required for CIMD.
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "vars": {
+    // Change to your deployed origin (no trailing slash). `wrangler dev` uses .dev.vars instead (copy .dev.vars.example).
+    "PUBLIC_URL": "https://irelay.your-subdomain.workers.dev"
+  },
+  "kv_namespaces": [
+    // Create both with: npx wrangler kv namespace create OAUTH_KV  (and APP_KV), then paste the ids.
+    { "binding": "OAUTH_KV", "id": "REPLACE_WITH_OAUTH_KV_ID" },
+    { "binding": "APP_KV", "id": "REPLACE_WITH_APP_KV_ID" }
+  ],
+  // Rate limits (src/limits.ts). period must be 10 or 60 s; namespace_id must be unique in the account.
+  // Counted per Cloudflare location, approximately. Claude's own servers share IPs, so nothing
+  // Claude calls on every user's behalf is limited per IP except client registration, generously.
+  "ratelimits": [
+    { "name": "REGISTER_LIMIT", "namespace_id": "4101", "simple": { "limit": 5, "period": 60 } },
+    { "name": "OAUTH_REGISTER_LIMIT", "namespace_id": "4102", "simple": { "limit": 60, "period": 60 } },
+    { "name": "CODE_LIMIT", "namespace_id": "4103", "simple": { "limit": 10, "period": 60 } },
+    { "name": "PAIR_LIMIT", "namespace_id": "4104", "simple": { "limit": 5, "period": 60 } },
+    { "name": "CONNECT_LIMIT", "namespace_id": "4105", "simple": { "limit": 10, "period": 60 } },
+    { "name": "TOOL_LIMIT", "namespace_id": "4106", "simple": { "limit": 120, "period": 60 } }
+  ],
+  "durable_objects": {
+    "bindings": [
+      { "name": "MCP_OBJECT", "class_name": "ICloudMCP" },
+      { "name": "DEVICE_RELAY", "class_name": "DeviceRelay" }
+    ]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ICloudMCP", "DeviceRelay"] }],
+  "observability": { "enabled": true }
+}
