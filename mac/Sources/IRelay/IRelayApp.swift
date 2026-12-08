@@ -84,6 +84,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         x = min(max(x, screen.minX + 8), screen.maxX - size.width - 8)
         let y = iconFrame.minY - size.height - 6
         panel.setFrame(NSRect(x: x, y: y, width: size.width, height: size.height), display: true)
+        panel.refreshShadow()
     }
 }
 
@@ -100,10 +101,19 @@ final class MenuPanel: NSPanel {
         level = .statusBar
         isOpaque = false
         backgroundColor = .clear
-        hasShadow = true
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         isReleasedWhenClosed = false
-        contentView = Self.roundedBackground(for: content, cornerRadius: cornerRadius)
+        let (background, isGlass) = Self.roundedBackground(for: content, cornerRadius: cornerRadius)
+        contentView = background
+        // The window shadow follows the window's rectangle, which shows as square corners below
+        // the rounded panel. Liquid Glass draws its own edge, so it needs none.
+        hasShadow = !isGlass
+    }
+
+    /// Recompute the shadow from the rounded shape once it's drawn (older macOS only).
+    func refreshShadow() {
+        guard hasShadow else { return }
+        DispatchQueue.main.async { self.invalidateShadow() }
     }
 
     override var canBecomeKey: Bool { true }
@@ -118,13 +128,13 @@ final class MenuPanel: NSPanel {
         return hostingView.fittingSize
     }
 
-    private static func roundedBackground(for content: NSView, cornerRadius: CGFloat) -> NSView {
+    private static func roundedBackground(for content: NSView, cornerRadius: CGFloat) -> (NSView, isGlass: Bool) {
         #if compiler(>=6.2)
         if #available(macOS 26.0, *) {
             let glass = NSGlassEffectView()
             glass.cornerRadius = cornerRadius
             glass.contentView = content
-            return glass
+            return (glass, true)
         }
         #endif
         let material = NSVisualEffectView()
@@ -138,6 +148,6 @@ final class MenuPanel: NSPanel {
         content.frame = material.bounds
         content.autoresizingMask = [.width, .height]
         material.addSubview(content)
-        return material
+        return (material, false)
     }
 }
