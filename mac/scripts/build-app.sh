@@ -7,10 +7,13 @@ SERVER_URL="${1:?Pass the server URL, e.g. https://irelay.example.workers.dev}"
 VERSION="${2:-0.1.0}"
 cd "$(dirname "$0")/.."
 
-# Builds for this Mac's chip. For a universal app (Apple silicon + Intel) install Xcode and add
-# --arch arm64 --arch x86_64 to both lines.
-swift build -c release
-BIN="$(swift build -c release --show-bin-path)/IRelay"
+# Builds for this Mac's chip. UNIVERSAL=1 builds for Apple silicon and Intel (needs Xcode).
+ARCH_FLAGS=""
+if [ "${UNIVERSAL:-0}" = "1" ]; then ARCH_FLAGS="--arch arm64 --arch x86_64"; fi
+# shellcheck disable=SC2086 # ARCH_FLAGS is meant to split into separate arguments
+swift build -c release $ARCH_FLAGS
+# shellcheck disable=SC2086
+BIN="$(swift build -c release $ARCH_FLAGS --show-bin-path)/IRelay"
 
 APP="build/iRelay.app"
 rm -rf "$APP"
