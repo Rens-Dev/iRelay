@@ -23,19 +23,20 @@ jobs:
       VERSION: ${{ inputs.version || github.ref_name }}
     steps:
       - uses: actions/checkout@v7
-      - name: Build iRelay.app (Apple silicon + Intel)
+      - name: Build iRelay.dmg (Apple silicon + Intel)
         working-directory: mac
         run: |
           VERSION="${VERSION#v}"
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
-          UNIVERSAL=1 scripts/build-app.sh "$SERVER_URL" "$VERSION"
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet dmgbuild
+          UNIVERSAL=1 PYTHON="$RUNNER_TEMP/venv/bin/python" scripts/build-dmg.sh "$SERVER_URL" "$VERSION"
           lipo -archs build/iRelay.app/Contents/MacOS/IRelay
-          ditto -c -k --keepParent build/iRelay.app "iRelay-$VERSION.zip"
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           sed -e "s#VERSION#$VERSION#g" -e "s#SERVER_URL#$SERVER_URL#g" .github/release-notes.md > notes.md
-          gh release create "v$VERSION" "mac/iRelay-$VERSION.zip" \
+          gh release create "v$VERSION" "mac/build/iRelay-$VERSION.dmg" \
             --title "iRelay $VERSION (beta)" --notes-file notes.md --prerelease \
             --target "$GITHUB_SHA"

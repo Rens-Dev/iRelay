@@ -2,7 +2,7 @@
 
 ## Install
 
-1. Download **iRelay-VERSION.zip** below, open it, and drag **iRelay** to your Applications folder.
+1. Download **iRelay-VERSION.dmg** below, open it, and drag **iRelay** onto the **Applications** folder.
 2. Open iRelay. macOS says it can't verify the app: click **Done**.
 3. Open **System Settings → Privacy & Security**, scroll down to *iRelay was blocked*, click **Open Anyway** and confirm.
 4. A cloud icon appears in your menu bar. If macOS asks for access to Desktop or Documents, click **Allow**.
