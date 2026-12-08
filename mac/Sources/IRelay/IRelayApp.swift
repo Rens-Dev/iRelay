@@ -15,6 +15,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var panel: MenuPanel?
     private var subscriptions = Set<AnyCancellable>()
     private var clickMonitor: Any?
+    private var closedByOutsideClick = Date.distantPast
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
@@ -48,7 +49,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func togglePanel() {
-        if panel?.isVisible == true { closePanel() } else { openPanel() }
+        if panel?.isVisible == true {
+            closePanel()
+        } else if Date().timeIntervalSince(closedByOutsideClick) > 0.4 {
+            // A click the outside-click monitor just used to close the panel must not reopen it.
+            openPanel()
+        }
     }
 
     private func openPanel() {
@@ -63,6 +69,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             Task { @MainActor in
                 guard let self, !self.isOnStatusItem(location) else { return }
                 self.closePanel()
+                self.closedByOutsideClick = Date()
             }
         }
     }
@@ -73,10 +80,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         clickMonitor = nil
     }
 
-    /// Whether a point on screen falls on the menu-bar icon.
+    /// Whether a point on screen falls on the menu-bar item: its whole slot, the full height of
+    /// the menu bar, which is larger than the icon's own frame.
     private func isOnStatusItem(_ point: NSPoint) -> Bool {
-        guard let button = statusItem?.button, let window = button.window else { return false }
-        return window.convertToScreen(button.convert(button.bounds, to: nil)).contains(point)
+        guard let window = statusItem?.button?.window else { return false }
+        return window.frame.contains(point)
     }
 
     private func resizeIfOpen() {
