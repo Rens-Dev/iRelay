@@ -9,7 +9,7 @@ Thanks for helping. Bug reports, fixes and small features are all welcome.
 
 ## Making a change
 
-1. Run the server and the tests (see "Run it locally" in the README).
+1. Run the server locally: `cd server && npm install && cp .dev.vars.example .dev.vars && npm run dev`, and point a Mac build at it with `mac/scripts/build-app.sh http://localhost:8787`.
 2. Keep the wire protocol in sync: `server/src/protocol.ts` and `mac/Sources/RelayCore` must agree. If you change it, bump `PROTOCOL_VERSION` and `relayProtocolVersion` together.
 3. Add a test for what you changed:
    - Server: `server/test/` (runs against `npm run dev`)
