@@ -56,8 +56,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         position(panel)
         panel.makeKeyAndOrderFront(nil)
         // Close when the user clicks anywhere outside the panel, like a menu.
+        // Clicks on the menu-bar icon itself are left to togglePanel; otherwise this would close
+        // the panel on mouse-down and the icon's action would reopen it on mouse-up.
         clickMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
-            Task { @MainActor in self?.closePanel() }
+            let location = NSEvent.mouseLocation
+            Task { @MainActor in
+                guard let self, !self.isOnStatusItem(location) else { return }
+                self.closePanel()
+            }
         }
     }
 
@@ -65,6 +71,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         panel?.orderOut(nil)
         if let clickMonitor { NSEvent.removeMonitor(clickMonitor) }
         clickMonitor = nil
+    }
+
+    /// Whether a point on screen falls on the menu-bar icon.
+    private func isOnStatusItem(_ point: NSPoint) -> Bool {
+        guard let button = statusItem?.button, let window = button.window else { return false }
+        return window.convertToScreen(button.convert(button.bounds, to: nil)).contains(point)
     }
 
     private func resizeIfOpen() {
