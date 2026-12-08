@@ -26,3 +26,7 @@ Thanks for helping. Bug reports, fixes and small features are all welcome.
 - Read and write operations stay in separate tools, and write tools carry `destructiveHint: true`.
 - Nothing deletes permanently; removing means moving to the Trash.
 - Every path goes through `PathGuard`.
+
+## Deploying your own copy
+
+Keep your real settings (KV ids, `PUBLIC_URL`, worker name) in `server/wrangler.local.jsonc`, which git ignores, and deploy with `npx wrangler deploy -c wrangler.local.jsonc`. That way `git pull` never touches them.
