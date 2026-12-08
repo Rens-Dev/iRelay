@@ -3,15 +3,8 @@ import Combine
 import RelayCore
 import SwiftUI
 
-@main
-struct IRelayApp: App {
-    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
-
-    // The menu-bar item and its panel are AppKit (see AppDelegate); this app has no windows of its own.
-    var body: some Scene {
-        Settings { EmptyView() }
-    }
-}
+// The app starts in main.swift with a plain NSApplication: a SwiftUI App with an empty
+// Settings scene opened a "Settings" window at launch.
 
 /// Owns the menu-bar item and the rounded panel it opens, like OneDrive's or Dropbox's.
 /// MenuBarExtra can't round or restyle its window, so the panel is built by hand.
@@ -101,18 +94,28 @@ final class MenuPanel: NSPanel {
         level = .statusBar
         isOpaque = false
         backgroundColor = .clear
+        hasShadow = true
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         isReleasedWhenClosed = false
-        let (background, isGlass) = Self.roundedBackground(for: content, cornerRadius: cornerRadius)
-        contentView = background
-        // The window shadow follows the window's rectangle, which shows as square corners below
-        // the rounded panel. Liquid Glass draws its own edge, so it needs none.
-        hasShadow = !isGlass
+
+        // Everything sits in a container clipped to the rounded shape, so nothing underneath
+        // can paint the window's square corners. The shadow follows what is drawn, so it is
+        // rounded too.
+        let clip = NSView()
+        clip.wantsLayer = true
+        clip.layer?.cornerRadius = cornerRadius
+        clip.layer?.cornerCurve = .continuous
+        clip.layer?.masksToBounds = true
+        clip.layer?.backgroundColor = NSColor.clear.cgColor
+        let background = Self.roundedBackground(for: content, cornerRadius: cornerRadius)
+        background.frame = clip.bounds
+        background.autoresizingMask = [.width, .height]
+        clip.addSubview(background)
+        contentView = clip
     }
 
-    /// Recompute the shadow from the rounded shape once it's drawn (older macOS only).
+    /// Recompute the shadow from the rounded shape once the new size is drawn.
     func refreshShadow() {
-        guard hasShadow else { return }
         DispatchQueue.main.async { self.invalidateShadow() }
     }
 
@@ -128,13 +131,15 @@ final class MenuPanel: NSPanel {
         return hostingView.fittingSize
     }
 
-    private static func roundedBackground(for content: NSView, cornerRadius: CGFloat) -> (NSView, isGlass: Bool) {
+    private static func roundedBackground(for content: NSView, cornerRadius: CGFloat) -> NSView {
+        content.wantsLayer = true
+        content.layer?.backgroundColor = NSColor.clear.cgColor
         #if compiler(>=6.2)
         if #available(macOS 26.0, *) {
             let glass = NSGlassEffectView()
             glass.cornerRadius = cornerRadius
             glass.contentView = content
-            return (glass, true)
+            return glass
         }
         #endif
         let material = NSVisualEffectView()
@@ -148,6 +153,6 @@ final class MenuPanel: NSPanel {
         content.frame = material.bounds
         content.autoresizingMask = [.width, .height]
         material.addSubview(content)
-        return (material, false)
+        return material
     }
 }
