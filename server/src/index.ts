@@ -5,7 +5,7 @@ import { authenticateDevice, createPairingCode, redeemPairingCode, registerDevic
 import type { Env, Props } from "./env";
 import { ICloudMCP } from "./mcp";
 import { allowed, clientIp, tooManyJson } from "./limits";
-import { consentPage, homePage, messagePage } from "./pages";
+import { FAVICON_SVG, consentPage, homePage, messagePage } from "./pages";
 
 export { ICloudMCP } from "./mcp";
 export { DeviceRelay } from "./relay";
@@ -122,6 +122,11 @@ const app = {
       }
 
       if (url.pathname === "/") return homePage(PUBLIC_URL);
+      if (url.pathname === "/favicon.svg" || url.pathname === "/favicon.ico") {
+        return new Response(FAVICON_SVG, {
+          headers: { "Content-Type": "image/svg+xml", "Cache-Control": "public, max-age=86400" },
+        });
+      }
       return new Response("Not found", { status: 404 });
     } catch (error) {
       if (error instanceof AuthorizationError && error.redirectTo) {

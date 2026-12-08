@@ -20,6 +20,9 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/IRelay"
 
+# Menu-bar icons (template images, @1x and @2x).
+cp Resources/MenuBarIcon*.png "$APP/Contents/Resources/" 2>/dev/null || true
+
 # App icon from Resources/AppIcon.png (1024×1024), when present.
 ICON_KEY=""
 if [ -f Resources/AppIcon.png ]; then

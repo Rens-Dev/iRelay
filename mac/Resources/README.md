@@ -1,2 +1,3 @@
-Put the app icon here as `AppIcon.png`: 1024×1024 pixels, PNG. `scripts/build-app.sh` turns it
-into `AppIcon.icns` and the DMG uses it as the disk icon too. Without it, macOS shows a generic icon.
+- `AppIcon.png` (1024×1024): the app and DMG icon; `scripts/build-app.sh` turns it into `AppIcon.icns`. `AppIcon.svg` is its source.
+- `MenuBarIcon.png`, `MenuBarIcon@2x.png`: the menu-bar icon while connected; `MenuBarIconOffline*.png` while offline. Black on transparent: macOS tints them (template images).
+- `favicon.svg`: the same icon for the web; the server serves a copy at `/favicon.svg`.
