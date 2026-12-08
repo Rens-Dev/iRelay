@@ -13,11 +13,11 @@ Thanks for helping. Bug reports, fixes and small features are all welcome.
 2. Keep the wire protocol in sync: `server/src/protocol.ts` and `mac/Sources/RelayCore` must agree. If you change it, bump `PROTOCOL_VERSION` and `relayProtocolVersion` together.
 3. Add a test for what you changed:
    - Server: `server/test/` (runs against `npm run dev`)
-   - Mac: `mac/Tests/RelayCoreTests` (Swift Testing, works with only the Command Line Tools)
+   - Mac: `mac/Checks/main.swift` (a plain program; add a method and list it in `checks`)
 4. Check that everything passes:
    ```sh
    cd server && npm run typecheck && npm test
-   cd ../mac && swift build && swift test
+   cd ../mac && swift build && swift run RelayCoreChecks
    ```
 5. Open a pull request saying what changed and why.
 

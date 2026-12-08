@@ -38,6 +38,7 @@ struct MenuView: View {
             .padding(12)
         }
         .frame(width: 320)
+        .roundedWindow(radius: 18)
     }
 
     // MARK: - Cards
