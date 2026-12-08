@@ -51,7 +51,7 @@ npm test                    # in a second terminal: pairing, OAuth, all tools, r
 
 # Mac app, pointed at the local server
 cd ../mac
-swift build && swift test
+swift build && swift run RelayCoreChecks
 scripts/build-app.sh http://localhost:8787
 open build/iRelay.app
 ```
@@ -118,7 +118,7 @@ Found a vulnerability? See [SECURITY.md](SECURITY.md).
 | `server/test/` | End-to-end tests with a fake Mac and a fake Claude |
 | `mac/Sources/RelayCore/` | `PathGuard` (what may be reached), `FileService` (operations), `RelayClient` (WebSocket), Keychain |
 | `mac/Sources/IRelay/` | Menu-bar UI and the app-folder picker |
-| `mac/Tests/` | Path-safety, conflict, app-folder, move and trash tests |
+| `mac/Checks/` | Path-safety, conflict, app-folder, move and trash checks (`swift run RelayCoreChecks`) |
 
 ## Contributing
 

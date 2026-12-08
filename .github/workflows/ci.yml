@@ -37,4 +37,4 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: swift build
-      - run: swift test
+      - run: swift run RelayCoreChecks
