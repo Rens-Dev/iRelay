@@ -4,3 +4,4 @@ node_modules/
 mac/.build/
 mac/build/
 .DS_Store
+server/wrangler.local.jsonc
