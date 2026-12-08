@@ -36,9 +36,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func updateIcon(_ state: RelayState) {
-        let name = state == .connected ? "icloud.fill" : "icloud.slash"
-        let image = NSImage(systemSymbolName: name, accessibilityDescription: "iRelay")
-        image?.isTemplate = true
+        let connected = state == .connected
+        // The iRelay folder (Resources/MenuBarIcon*.png); an SF Symbol if the app was built without it.
+        let image = NSImage(named: connected ? "MenuBarIcon" : "MenuBarIconOffline")
+            ?? NSImage(systemSymbolName: connected ? "folder.fill" : "folder.badge.minus",
+                       accessibilityDescription: nil)
+        image?.size = NSSize(width: 18, height: 18)
+        image?.isTemplate = true // macOS tints it black or white to match the menu bar
+        image?.accessibilityDescription = connected ? "iRelay: connected" : "iRelay: offline"
         statusItem?.button?.image = image
     }
 
