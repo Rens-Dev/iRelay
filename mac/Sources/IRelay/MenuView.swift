@@ -38,9 +38,12 @@ struct MenuView: View {
 
     private var header: some View {
         HStack(spacing: 12) {
-            Image(systemName: "icloud.fill")
-                .font(.system(size: 22))
-                .foregroundStyle(LinearGradient(colors: [.cyan, .blue], startPoint: .top, endPoint: .bottom))
+            // The app's own icon (Resources/AppIcon.png, bundled as AppIcon.icns).
+            Image(nsImage: NSApp.applicationIconImage)
+                .resizable()
+                .interpolation(.high)
+                .frame(width: 30, height: 30)
+                .accessibilityHidden(true)
             Text("iRelay — \(model.macName)")
                 .font(.system(size: 15, weight: .semibold))
                 .lineLimit(1)
